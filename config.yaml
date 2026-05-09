@@ -1,0 +1,438 @@
+# =============================================================
+# Mihomo (Clash.Meta) — локальный прокси для Windows
+# Режим: SOCKS5/HTTP на localhost, без TUN, без системного прокси
+# Приложения подключаются напрямую к 127.0.0.1:7890
+# =============================================================
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+
+profile:
+  store-selected: true
+
+# --- Dashboard ---
+external-controller: "127.0.0.1:9090"
+external-ui: "./ui"
+external-ui-url: "https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip"
+
+# --- DNS ---
+# Отключён — TUN не используется, система резолвит сама
+dns:
+  enable: false
+
+# =============================================================
+# НОДЫ
+#
+# Есть два варианта добавления нод:
+#
+# Вариант А — Подписка (рекомендуется)
+#   Укажи URL подписки в секции proxy-providers ниже.
+#   Ноды загружаются и обновляются автоматически.
+#
+# Вариант Б — Ручное добавление VLESS ноды
+#   Раскомментируй нужный шаблон в секции proxies.
+#   Поддерживаются два типа подключения:
+#
+#   xhttp + Reality — современный транспорт, обфускация под H2
+#   tcp + Reality   — классический транспорт, проще в настройке
+#
+# Поля для заполнения одинаковые в обоих случаях:
+#   server          — IP или домен сервера
+#   port            — порт (обычно 443)
+#   uuid            — UUID пользователя
+#   servername      — SNI (домен-прикрытие)
+#   public-key      — публичный ключ Reality
+#   short-id        — short ID Reality (может быть пустым "")
+# =============================================================
+
+# =============================================================
+# ПОДПИСКА (Вариант А)
+# =============================================================
+
+proxy-providers:
+  my-subscription:
+    type: http
+    url: ""                          # ← вставь ссылку подписки
+    interval: 86400
+    path: ./providers/subscription.yaml
+    health-check:
+      enable: true
+      url: "http://www.gstatic.com/generate_204"
+      interval: 300
+
+# =============================================================
+# РУЧНЫЕ НОДЫ (Вариант Б)
+# Раскомментируй нужный шаблон и заполни поля
+# =============================================================
+
+# --- Шаблон: VLESS + xhttp + Reality ---
+#
+# proxies:
+#   - name: "My Node (xhttp)"
+#     type: vless
+#     server: ""              # ← IP или домен сервера
+#     port: 443
+#     uuid: ""                # ← UUID
+#     encryption: "none"
+#     network: xhttp
+#     tls: true
+#     alpn: [h2]
+#     servername: ""          # ← SNI (домен-прикрытие)
+#     client-fingerprint: chrome
+#     reality-opts:
+#       public-key: ""        # ← публичный ключ Reality
+#       short-id: ""          # ← short ID (может быть пустым)
+#     xhttp-opts:
+#       path: "/path"         # ← путь (задаётся на сервере)
+#       host: ""              # ← host заголовок
+#       mode: packet-up
+
+# --- Шаблон: VLESS + tcp + Reality ---
+#
+# proxies:
+#   - name: "My Node (tcp)"
+#     type: vless
+#     server: ""              # ← IP или домен сервера
+#     port: 443
+#     uuid: ""                # ← UUID
+#     encryption: "none"
+#     network: tcp
+#     tls: true
+#     servername: ""          # ← SNI (домен-прикрытие)
+#     client-fingerprint: chrome
+#     reality-opts:
+#       public-key: ""        # ← публичный ключ Reality
+#       short-id: ""          # ← short ID (может быть пустым)
+
+# =============================================================
+# ГРУППЫ
+# =============================================================
+
+proxy-groups:
+  # --- Глобальный селектор ---
+  - name: "Proxy"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Global.png"
+    use:
+      - my-subscription
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+      # Если добавил ручные ноды — добавь их имена сюда:
+      # - "My Node (xhttp)"
+
+  # --- Автобалансировка: все ноды ---
+  - name: "Auto"
+    type: url-test
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png"
+    use:
+      - my-subscription
+    url: "http://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    proxies:
+      # Если добавил ручные ноды — добавь их сюда тоже:
+      # - "My Node (xhttp)"
+
+  # --- Автобалансировка: только подписка ---
+  - name: "Subscription"
+    type: url-test
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Urltest.png"
+    use:
+      - my-subscription
+    url: "http://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+
+  # --- Сервисные группы ---
+  - name: "YouTube"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/YouTube.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Telegram"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Discord"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Discord.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Twitter"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitter.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Meta"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Line.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Reddit"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/reddit.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Spotify"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Spotify.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "GitHub"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/GitHub.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Google"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Google_Search.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "AI"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bot.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Twitch"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Twitch.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+  - name: "Speedtest"
+    type: select
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Speedtest.png"
+    proxies:
+      - Auto
+      - Subscription
+      - DIRECT
+
+# =============================================================
+# RULE PROVIDERS
+# =============================================================
+
+rule-providers:
+  refilter@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://github.com/legiz-ru/mihomo-rule-sets/raw/main/re-filter/domain-rule.mrs"
+
+  category-ru@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ru.mrs"
+
+  category-ai@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs"
+
+  youtube@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs"
+
+  telegram@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"
+
+  telegram@ipcidr:
+    type: http
+    format: mrs
+    behavior: ipcidr
+    interval: 86400
+    url: "https://github.com/zxc-rv/zkeenip-rulesets/releases/latest/download/telegram@ipcidr.mrs"
+
+  discord@classical:
+    type: http
+    format: text
+    behavior: classical
+    interval: 86400
+    url: "https://github.com/zxc-rv/assets/raw/main/rules/discord.list"
+
+  twitter@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/twitter.mrs"
+
+  meta@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/meta.mrs"
+
+  meta@ipcidr:
+    type: http
+    format: mrs
+    behavior: ipcidr
+    interval: 86400
+    url: "https://github.com/zxc-rv/zkeenip-rulesets/releases/latest/download/meta@ipcidr.mrs"
+
+  reddit@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/reddit.mrs"
+
+  spotify@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/spotify.mrs"
+
+  github@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs"
+
+  google@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs"
+
+  google@ipcidr:
+    type: http
+    format: mrs
+    behavior: ipcidr
+    interval: 86400
+    url: "https://github.com/zxc-rv/zkeenip-rulesets/releases/latest/download/google@ipcidr.mrs"
+
+  twitch@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/twitch.mrs"
+
+  speedtest@domain:
+    type: http
+    format: mrs
+    behavior: domain
+    interval: 86400
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/speedtest.mrs"
+
+# =============================================================
+# ПРАВИЛА
+# Порядок критичен — первое совпадение выигрывает.
+#
+# Если используешь TUN — добавь PROCESS-NAME правила
+# в самое начало этой секции (до RULE-SET строк).
+# =============================================================
+
+rules:
+  - RULE-SET,category-ai@domain,AI
+  - RULE-SET,youtube@domain,YouTube
+  - OR,((RULE-SET,telegram@domain),(RULE-SET,telegram@ipcidr,no-resolve)),Telegram
+  - RULE-SET,discord@classical,Discord
+  - RULE-SET,twitter@domain,Twitter
+  - OR,((RULE-SET,meta@domain),(RULE-SET,meta@ipcidr,no-resolve)),Meta
+  - RULE-SET,reddit@domain,Reddit
+  - RULE-SET,spotify@domain,Spotify
+  - RULE-SET,github@domain,GitHub
+  - OR,((RULE-SET,google@domain),(RULE-SET,google@ipcidr,no-resolve)),Google
+  - RULE-SET,twitch@domain,Twitch
+  - RULE-SET,speedtest@domain,Speedtest
+  - RULE-SET,refilter@domain,Proxy
+  - RULE-SET,category-ru@domain,DIRECT
+  - MATCH,Proxy
+
+# =============================================================
+# ОПЦИОНАЛЬНО: TUN (для приложений без поддержки прокси)
+# Требует: wintun.dll рядом с mihomo.exe + запуск от администратора
+# =============================================================
+
+# tun:
+#   enable: true
+#   stack: mixed
+#   dns-hijack:
+#     - any:53
+#   auto-route: true
+#   auto-detect-interface: true
+
+# При включённом TUN добавить в начало rules (до RULE-SET):
+# - PROCESS-NAME,app.exe,Proxy    # приложение через прокси
+# - PROCESS-NAME,game.exe,DIRECT  # игра напрямую
+#
+# И заменить финальное правило:
+# - MATCH,DIRECT   # вместо MATCH,Proxy
+
+# При включённом TUN раскомментировать DNS:
+# dns:
+#   enable: true
+#   nameserver:
+#     - 1.1.1.1
+#     - 8.8.8.8
+
+# =============================================================
+# ОПЦИОНАЛЬНО: Блокировка рекламы
+# Добавить в rule-providers:
+# =============================================================
+
+# reject@domain:
+#   type: http
+#   format: mrs
+#   behavior: domain
+#   interval: 86400
+#   url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs"
+#
+# Добавить первым в rules:
+# - RULE-SET,reject@domain,REJECT
